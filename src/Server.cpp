@@ -5,8 +5,8 @@
 #include "Server.h"
 #include "EventLoop.h"
 #include "Acceptor.h"
-#include "Channel.h"
-#include <stdio.h>
+#include "TcpConnection.h"
+#include <iostream>
 
 Server::Server(EventLoop *loop) : Server(loop, "127.0.0.1", 8888) {
 }
@@ -19,31 +19,49 @@ Server::Server(EventLoop *loop, const char *ip, int port) : loop(loop) {
 }
 
 Server::~Server() {
+    // 释放所有连接
+    for (auto &pair : connections) {
+        delete pair.second;
+    }
+    connections.clear();
     delete acceptor;
 }
 
 void Server::handleNewConnection(int clnt_fd) {
-    // 在连接完成之后, 如果有需要执行的操作, 可以通过main.cpp来设置回调
-    if (onConnectionCallback) {
-        onConnectionCallback(clnt_fd);
-    }
+    TcpConnection *conn = new TcpConnection(loop, clnt_fd);
+    connections[clnt_fd] = conn;  // 保存连接，防止内存泄漏
 
-    Channel *clntChannel = new Channel(loop, clnt_fd);
-    std::function<void(int)> cb = onMessageCallback;
-    clntChannel->setReadCallback([cb, clnt_fd]() {
-        if (cb) {
-            cb(clnt_fd);
+    // 设置连接的回调
+    conn->setOnMessageCallback([this](int fd) {
+        TcpConnection *c = connections[fd];
+        if (onMessageCallback) {
+            onMessageCallback(c);
         }
     });
-    clntChannel->enableReading();
-    // 注意：clntChannel 这里存在内存泄漏
-    // 后续可以用 TcpConnection 类来管理
+
+    conn->setOnCloseCallback([this](int fd) {
+        handleClose(fd);
+    });
+
+    // 通知用户有新连接
+    if (onConnectionCallback) {
+        onConnectionCallback(conn);
+    }
 }
 
-void Server::setOnConnectionCallback(std::function<void(int)> cb) {
+void Server::handleClose(int fd) {
+    auto it = connections.find(fd);
+    if (it != connections.end()) {
+        delete it->second;      // 释放 TcpConnection
+        connections.erase(it);  // 从 map 中移除
+        std::cout << "Closing connection " << fd << std::endl;
+    }
+}
+
+void Server::setOnConnectionCallback(std::function<void(TcpConnection*)> cb) {
     onConnectionCallback = std::move(cb);
 }
 
-void Server::setOnMessageCallback(std::function<void(int)> cb) {
+void Server::setOnMessageCallback(std::function<void(TcpConnection*)> cb) {
     onMessageCallback = std::move(cb);
 }

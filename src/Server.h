@@ -6,28 +6,31 @@
 #define SERVER_H
 
 #include <functional>
+#include <map>
 
 class EventLoop;
 class Acceptor;
-class Channel;
+class TcpConnection;
 
 class Server {
 private:
     EventLoop *loop;
     Acceptor *acceptor;
+    std::map<int, TcpConnection*> connections;  // 管理所有连接
 
-    std::function<void(int)> onConnectionCallback;  // 新连接回调
-    std::function<void(int)> onMessageCallback;     // 消息回调
+    std::function<void(TcpConnection*)> onConnectionCallback;  // 新连接回调
+    std::function<void(TcpConnection*)> onMessageCallback;     // 消息回调
 
     void handleNewConnection(int clnt_fd);
+    void handleClose(int fd);
 
 public:
     Server(EventLoop *loop);
     Server(EventLoop *loop, const char *ip, int port);
     ~Server();
 
-    void setOnConnectionCallback(std::function<void(int)> cb);
-    void setOnMessageCallback(std::function<void(int)> cb);
+    void setOnConnectionCallback(std::function<void(TcpConnection*)> cb);
+    void setOnMessageCallback(std::function<void(TcpConnection*)> cb);
 };
 
 #endif //SERVER_H
