@@ -1,0 +1,27 @@
+# 忽略所有文件
+*
+
+# 但保留以下目录和文件
+!.gitignore
+!/src/
+!/src/**
+!/Util/
+!/Util/**
+!Client.cpp
+!main.cpp
+!CMakeLists.txt
+
+# 忽略构建目录
+build/
+cmake-build-debug/
+cmake-build-release/
+
+# 忽略 IDE 配置
+.idea/
+.vscode/
+.claude/
+
+# 忽略临时文件和测试文件
+*.txt
+*.o
+*.out
