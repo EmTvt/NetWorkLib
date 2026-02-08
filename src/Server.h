@@ -8,20 +8,18 @@
 #include <functional>
 
 class EventLoop;
-class Socket;
-class InetAddress;
+class Acceptor;
 class Channel;
 
 class Server {
 private:
     EventLoop *loop;
-    Socket *serv_sock;
-    Channel *servChannel;
+    Acceptor *acceptor;
 
     std::function<void(int)> onConnectionCallback;  // 新连接回调
     std::function<void(int)> onMessageCallback;     // 消息回调
 
-    void handleNewConnection();
+    void handleNewConnection(int clnt_fd);
 
 public:
     Server(EventLoop *loop);

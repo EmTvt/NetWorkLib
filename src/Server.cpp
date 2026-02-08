@@ -4,8 +4,7 @@
 
 #include "Server.h"
 #include "EventLoop.h"
-#include "Socket.h"
-#include "InetAddress.h"
+#include "Acceptor.h"
 #include "Channel.h"
 #include <stdio.h>
 
@@ -13,49 +12,31 @@ Server::Server(EventLoop *loop) : Server(loop, "127.0.0.1", 8888) {
 }
 
 Server::Server(EventLoop *loop, const char *ip, int port) : loop(loop) {
-    serv_sock = new Socket();
-    InetAddress *serv_addr = new InetAddress(ip, port);
-    serv_sock->bind(serv_addr);
-    serv_sock->listen();
-    delete serv_addr;
-
-    servChannel = new Channel(loop, serv_sock->getFd());
-    servChannel->setReadCallback([this]() {
-        handleNewConnection();
+    acceptor = new Acceptor(loop, ip, port);
+    acceptor->setNewConnectionCallback([this](int clnt_fd) {
+        handleNewConnection(clnt_fd);
     });
-    servChannel->enableReading();
 }
 
 Server::~Server() {
-    delete servChannel;
-    delete serv_sock;
+    delete acceptor;
 }
 
-void Server::handleNewConnection() {
-    InetAddress *clnt_addr = new InetAddress();
-    Socket *clnt_sock = new Socket(serv_sock->accept(clnt_addr));
-    printf("new client fd %d! IP: %s Port: %d\n",
-           clnt_sock->getFd(),
-           inet_ntoa(clnt_addr->addr.sin_addr),
-           ntohs(clnt_addr->addr.sin_port));
-
-    // 在连接完成之后, 如果有需要执行的操作, 可以通过main.cpp来设置回调.
+void Server::handleNewConnection(int clnt_fd) {
+    // 在连接完成之后, 如果有需要执行的操作, 可以通过main.cpp来设置回调
     if (onConnectionCallback) {
-        onConnectionCallback(clnt_sock->getFd());
+        onConnectionCallback(clnt_fd);
     }
 
-    Channel *clntChannel = new Channel(loop, clnt_sock->getFd());
+    Channel *clntChannel = new Channel(loop, clnt_fd);
     std::function<void(int)> cb = onMessageCallback;
-    int fd = clnt_sock->getFd();
-    clntChannel->setReadCallback([cb, fd]() {
+    clntChannel->setReadCallback([cb, clnt_fd]() {
         if (cb) {
-            cb(fd);
+            cb(clnt_fd);
         }
     });
     clntChannel->enableReading();
-
-    delete clnt_addr;
-    // 注意：clnt_sock 和 clntChannel 这里存在内存泄漏
+    // 注意：clntChannel 这里存在内存泄漏
     // 后续可以用 TcpConnection 类来管理
 }
 
