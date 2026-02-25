@@ -12,7 +12,11 @@ int main() {
     });
 
     server->setOnMessageCallback([](TcpConnection *conn) {
-        printf("message from fd %d\n", conn->getFd());
+        // 从缓冲区读取数据
+        std::string msg = conn->readAll();
+        printf("message from fd %d: %s\n", conn->getFd(), msg.c_str());
+        // echo 回去
+        conn->send(msg);
     });
 
     loop->loop();

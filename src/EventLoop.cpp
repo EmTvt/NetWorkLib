@@ -19,7 +19,7 @@ void EventLoop::loop() {
     while (!quit) {
         std::vector<Channel*> activeChannels = ep->poll();
         for (Channel *ch : activeChannels) {
-            ch->handleEvent();
+            ch->handleEvent(); // 直接调用Channel中的回调, 也是一种Epoll与回调处理之间的解耦.
         }
     }
 }

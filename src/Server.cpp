@@ -32,15 +32,14 @@ void Server::handleNewConnection(int clnt_fd) {
     connections[clnt_fd] = conn;  // 保存连接，防止内存泄漏
 
     // 设置连接的回调
-    conn->setOnMessageCallback([this](int fd) {
-        TcpConnection *c = connections[fd];
+    conn->setOnMessageCallback([this](TcpConnection *c) {
         if (onMessageCallback) {
             onMessageCallback(c);
         }
     });
 
-    conn->setOnCloseCallback([this](int fd) {
-        handleClose(fd);
+    conn->setOnCloseCallback([this](TcpConnection *c) {
+        handleClose(c->getFd());
     });
 
     // 通知用户有新连接
